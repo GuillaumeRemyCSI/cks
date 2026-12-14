@@ -511,9 +511,10 @@ check_one() {
     echo
     echo "$out"
   } >"$file"
-  score=$(grep -oE 'result = [0-9.]+ *%' <<<"$out" | tail -1 | tr -d ' ' | sed 's/result=//')
-  ok=$(grep -E '^ok [0-9]+ [0-9]+\.' <<<"$out" | sed -E 's/^ok [0-9]+ ([0-9]+)\..*/\1/' | paste -sd, -)
-  left=$(head -1 <<<"$out" | sed -E 's/^ *//; s/ *$//')
+  # (|| true: with errexit and pipefail, a grep without match, such as no task OK yet, would end the job)
+  score=$(grep -oE 'result = [0-9.]+ *%' <<<"$out" | tail -1 | tr -d ' ' | sed 's/result=//') || true
+  ok=$(grep -E '^ok [0-9]+ [0-9]+\.' <<<"$out" | sed -E 's/^ok [0-9]+ ([0-9]+)\..*/\1/' | paste -sd, -) || true
+  left=$(head -1 <<<"$out" | sed -E 's/^ *//; s/ *$//') || true
   echo "[$lab] $id: ${score:-no score}, tasks OK: ${ok:--} ($left)"
 }
 
