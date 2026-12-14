@@ -75,7 +75,8 @@ PARTICIPANTS_FILE=/tmp/trainer.txt training/classroom.sh down 107
 | 115 | Cilium without kube-proxy, Mutual Auth | Cluster Setup | 6 | 2 | 6 h | [EN][e115] | [EN][s115] | ☐ |
 
 The timer is the `time_left` countdown (after which the kubeconfig is removed), not the time you
-need: plan 1 to 2 hours per lab to run it.
+need: plan 1 to 2 hours per lab to run it. The Timer column gives the default; classroom.sh
+sets it with `CKS_EXAM_TIME_MINUTES` (24 hours in the example config).
 
 ## Lab by lab
 

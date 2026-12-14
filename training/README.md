@@ -50,8 +50,27 @@ Steps 2, 3 and 5 below are about AWS. On Google Cloud, follow the
 ```bash
 training/classroom.sh up 107            # deploys lab 107 for each participant
 training/classroom.sh access 107        # regenerates the access sheets
-training/classroom.sh down 107          # destroys the lab 107 environments
+training/classroom.sh check 107         # check_result of every participant: score, tasks OK, time left
+training/classroom.sh extend 107 "2026-11-13 12:00"   # pushes the lab timers
+training/classroom.sh stop 107          # stops the VMs for the night (Google Cloud)
+training/classroom.sh start 107         # restarts them and updates the sheets with the new IPs
+training/classroom.sh down 107          # saves the final check_result, then destroys lab 107
 ```
+
+- **Scores**: `check` and `down` keep the full `check_result` output of each participant, hints
+  included, in `training/out/results/<lab>/<id>-<date>.txt`: hand it to the participant.
+  `CKS_SKIP_CHECK=1` skips the check before `down`. The participant VMs only accept SSH from
+  `CKS_ACCESS_CIDRS`: run `check`, `extend` and `down` from the training room.
+- **Timers**: each work PC removes the participant's kubeconfig when its timer is over. It is
+  `CKS_EXAM_TIME_MINUTES` from boot (example config: 1440, 24 hours; default 360). `extend`
+  replaces the deadline on every work PC; it cannot bring back a kubeconfig already removed.
+  The timer keeps running while the VMs are stopped.
+- **Stop/start**: a stopped VM only costs its disk, but its public IP changes at the restart.
+  `start` refreshes the Terraform state and rewrites the access sheets: send them again. Pods
+  show `Unknown` for a few minutes after the restart, then recover.
+- **Subsets**: with a `PARTICIPANTS_FILE` holding only some participants, `up`/`access` update
+  their rows of `access.csv` and keep the others; `down` removes the rows and sheets of the
+  destroyed environments.
 
 ### Bare VMs for the official LFS460 exercises
 
@@ -74,7 +93,8 @@ and 4.3 (`k8scp.sh`, `k8sWorker.sh`, `kubeadm join`, `setupscript.sh`) give two 
 v1.35.2 with Cilium, and pods on `cp` reach pods on `worker`. Both scripts stop once at
 `apt-get install containerd.io` (no `-y`): participants answer `Y`.
 Exercises 2.1 to 8.2 were run on 2026-11-07: results and the fixes participants need are in
-[LFS460.md](LFS460.md).
+[LFS460.md](LFS460.md). Give the participants [LFS460-FIXES.md](LFS460-FIXES.md) on day 1 (its link
+is on their access sheet): it lists only the fixes, without the course content.
 
 ### How it works
 
@@ -142,8 +162,10 @@ converted at 0.80 CHF/USD (no billing export available):
 | Labs 103, 105, 113 | e2-medium + 2 × e2-small | 0.09-0.10 |
 | Lab 110 | 3 × e2-medium | 0.13 |
 
-Rule used with [SCHEDULE.md](SCHEDULE.md): **each evening's homework lab is deployed at noon and
-destroyed the next day at noon** (`down <lab>`); labs 101/107 stay until the end of day 4.
+Rule first used with [SCHEDULE.md](SCHEDULE.md) (run 1, 2026-11): **each evening's homework lab
+is deployed at noon and destroyed the next day at noon** (`down <lab>`). In practice the labs
+stayed up until the participants were done (end of day 4 at the latest): the current schedule
+plans that, with 103/104 up from day 2 and 106/112 from day 3, about 33 CHF per participant.
 Optional and after-course labs are deployed on demand (about 3 hours each).
 
 | Item | Per participant |

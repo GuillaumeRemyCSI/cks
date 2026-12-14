@@ -51,7 +51,7 @@ inputs = {
     util = {
       kubectl_version = local.vars.locals.k8_version
     }
-    exam_time_minutes = "360"
+    exam_time_minutes = get_env("CKS_EXAM_TIME_MINUTES", "360")
     test_url          = ""
     task_script_url   = "${local.vars.locals.raw_base}/tasks/cks/labs/105/docker-host/files/worker.sh"
     ssh = {

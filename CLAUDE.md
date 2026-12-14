@@ -24,11 +24,13 @@ for real).
 | `training/README.md` | Trainer guide: setup, GCP specifics, costs and quotas, cleanup check |
 | `training/SCHEDULE.md` | 4-day schedule: chapters, CKS homework labs, when to start/stop them |
 | `training/LFS460.md` | Trainer notes and known bugs of the official exercises (chapters 2-8) |
+| `training/LFS460-FIXES.md` | Participant-facing list of the fixes only (linked from the LFS460 access sheets) |
 | `training/LABS.md` | Notes on each CKS lab 101-115 from the end-to-end runs |
 | `tasks/cks/labs/<NNN>/` | One lab: `vpc`, `k8s-1`, `worker` (terragrunt), `worker/files/{tests.bats,solutions,worker.sh}` |
 | `terraform/modules/gcp_*` | GCP modules mirroring the AWS module interfaces |
 | `terraform/environments-gcp/<id>_<lab>/` | Live per-participant terragrunt dirs (git-ignored, created by `up`) |
 | `training/out/<lab>/` | Access sheets: `access.csv` + `<id>.txt` (git-ignored) |
+| `training/out/results/<lab>/` | Saved `check_result` outputs, `<id>-<date>.txt` (git-ignored) |
 
 ## Running the classroom
 
@@ -36,22 +38,24 @@ Configuration lives in `training/classroom.env` (copy `classroom.env.example`): 
 project, state bucket, region/zone (the org policy only allows `europe-west6`), `CKS_REPO` /
 `CKS_REPO_REF` (the VMs download their scripts and tests from that public fork and branch, so push
 before deploying), `CKS_ACCESS_CIDRS` (room CIDR; `0.0.0.0/0` for open access, never a bare IP) and
-`PARALLEL`.
+`PARALLEL`, `CKS_EXAM_TIME_MINUTES` (lab timer, 1440 for homework labs).
 
 ```bash
 training/classroom.sh up 106 112            # every participant in participants.txt
 PARTICIPANTS_FILE=/path/p01.txt training/classroom.sh up 106   # a subset
 training/classroom.sh up lfs460-cluster     # bare VMs cp + worker, user 'student'
 training/classroom.sh access 106            # rebuild the access sheets
-training/classroom.sh down 103 104
+training/classroom.sh check 106 112          # check_result for everyone, saved in out/results/
+training/classroom.sh extend 106 "2026-11-13 12:00"   # push the lab timers
+training/classroom.sh stop lfs460-cluster    # night; 'start' refreshes the IPs and the sheets
+training/classroom.sh down 103 104           # final check_result saved first, then destroy
 ```
 
 - Lab IDs are `101`-`115`, plus `lfs460-single` (chapters 2-3) and `lfs460-cluster` (chapter 4 onwards).
 - `up` runs `preflight`, which needs a **valid gcloud CLI token**. It expires often: ask the user to
   run `! gcloud auth login`. `down` only needs Terraform ADC.
-- `up` and `access` **rewrite `training/out/<lab>/access.csv` with only the participants of
-  PARTICIPANTS_FILE**. When deploying a subset, save the existing sheet first and merge it back
-  afterwards.
+- `up` and `access` only rewrite the rows of the participants in PARTICIPANTS_FILE and keep the
+  others; `down` removes the rows and sheets of what it destroyed.
 - The trainer has its own environment (`trainer`), deployed with a separate PARTICIPANTS_FILE and not
   listed in `participants.txt`.
 - A transient Google API error (502) can leave a destroy half done. Rerun `terragrunt destroy` in
@@ -69,14 +73,15 @@ training/classroom.sh down 103 104
   `SSH_ASKPASS_REQUIRE=force DISPLAY=x setsid ssh -n -o PubkeyAuthentication=no
   -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null`. Without `PubkeyAuthentication=no`
   you get "Too many authentication failures".
-- Scoring: run `check_result` on the CKS work PC. Strip the ANSI codes and keep the lines
-  `ok N` / `not ok N` / `result =`.
-- **Timer:** each CKS lab has `exam_time_minutes=360` counted from boot. When it expires, a cron runs
+- Scoring: `classroom.sh check <lab>` (or `check_result` on the CKS work PC). `down` runs it
+  first unless `CKS_SKIP_CHECK=1`.
+- **Timer:** each CKS lab has a timer of `CKS_EXAM_TIME_MINUTES` (default 360) counted from boot. When it expires, a cron runs
   `/usr/bin/exam_check.sh`, which deletes `~/.kube/config`. The countdown keeps running while the VM
-  is stopped. To extend it, replace the 10-digit epoch in both `/usr/bin/exam_check.sh` and
-  `/usr/bin/time_left` (`sudo sed -i "s/$OLD/$NEW/"`).
-- **Stop/start:** a stopped VM gets a new ephemeral public IP when it restarts. Update `access.csv` and
-  `<id>.txt` afterwards. Reserving the address as static fails once the VM is stopped. After a restart,
+  is stopped. `classroom.sh extend <lab> "YYYY-MM-DD HH:MM"` replaces the deadline (10-digit
+  epoch in `/usr/bin/exam_check.sh` and `/usr/bin/time_left`); `CKS_EXAM_TIME_MINUTES` sets it at
+  deploy time.
+- **Stop/start:** a stopped VM gets a new ephemeral public IP when it restarts. `classroom.sh start`
+  refreshes the state and the sheets. Reserving the address as static fails once the VM is stopped. After a restart,
   pods stay `Unknown` for a few minutes, then recover.
 - When reviewing a participant's cluster, stay **read-only** unless the trainer asks you to apply a fix.
 - Wait for a fresh lab to be ready before using it: `cloud-init status` must report `done` and

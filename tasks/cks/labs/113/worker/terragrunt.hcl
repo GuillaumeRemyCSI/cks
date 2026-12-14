@@ -41,7 +41,7 @@ inputs = {
     ubuntu_version     = local.vars.locals.ubuntu_version
     user_data_template = "template/worker.sh"
     util               = { kubectl_version = local.vars.locals.k8_version }
-    exam_time_minutes  = "120"
+    exam_time_minutes  = get_env("CKS_EXAM_TIME_MINUTES", "120")
     test_url           = "${local.vars.locals.raw_base}/tasks/cks/labs/113/worker/files/tests.bats"
     task_script_url    = "${local.vars.locals.raw_base}/tasks/cks/labs/113/worker/files/worker.sh"
     ssh = {
