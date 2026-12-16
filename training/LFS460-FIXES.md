@@ -55,7 +55,11 @@ sudo KUBECONFIG=/etc/kubernetes/admin.conf kube-bench
 
 ## Chapter 5
 
-**5.1**: the text says "pods and secrets", the YAML only lists `pods`.
+**5.1**:
+- The text says "pods and secrets", the YAML only lists `pods`.
+- Step 5: the link `kubernetes.io/doc` does not exist. The documentation is at
+  <https://kubernetes.io/docs/>, and the RBAC page with the Role and RoleBinding YAML examples
+  is <https://kubernetes.io/docs/reference/access-authn-authz/rbac/>.
 
 **5.6 Auditing**: the `moderate-policy.yaml` printed in the course material is mis-indented. Copy
 the file from the course tarball (`s_05/moderate-policy.yaml`). At step 9, uncomment
