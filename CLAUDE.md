@@ -104,7 +104,8 @@ The details and workarounds are in `training/LFS460.md`. The ones that come up l
 - **7.4 / 7.5:** Tracee and Falco do not fit together on 2 vCPU nodes, so uninstall Tracee first.
 - **7.5 Falco:** `driver.kind=ebpf` is gone, use `modern_ebpf`. The rule fires only with
   `kubectl exec -it` from an interactive SSH session.
-- **7.6 AppArmor:** steps 10-14 need docker, which is not installed.
+- **7.6 AppArmor:** steps 10-14 need docker, which is not installed: profile `/usr/bin/ctr` and
+  use `ctr run` (see LFS460-FIXES.md).
 
 ## Conventions
 

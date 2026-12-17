@@ -96,8 +96,19 @@ session. Fields in the alert are now separated by `|`.
 
 **7.6 AppArmor**:
 - The image `fluentd/fluent` does not exist: use `fluent/fluentd`.
-- Steps 10-14 profile `/usr/bin/docker`, which is not installed: profile another binary (for
-  example `/usr/bin/crictl`) or go to step 15.
+- Steps 10-14 profile `/usr/bin/docker`, which is not installed (the runtime is containerd).
+  Profile `ctr`, the containerd CLI, instead. Step 10:
+  ```bash
+  one$ sudo aa-genprof /usr/bin/ctr
+  two$ sudo mkdir -p /my/webpage
+  two$ sudo ctr image pull docker.io/library/nginx:latest
+  two$ sudo ctr run -d --mount type=bind,src=/my/webpage,dst=/usr/share/nginx/html,options=rbind:ro \
+         docker.io/library/nginx:latest profile-nginx
+  ```
+  Step 11: `sudo ctr task kill -s SIGKILL profile-nginx`, then `sudo ctr container rm profile-nginx`.
+  Steps 12-17: the profile is `/etc/apparmor.d/usr.bin.ctr`, not `usr.bin.docker`.
+  Do not use `crictl run`: its sandbox needs a `cgroup_parent` with the systemd cgroup driver, and
+  the container is killed a few seconds after it starts.
 - Disable the kubectl profile when you are done, so it does not get in the way of chapter 8.
 
 ## Chapter 8
