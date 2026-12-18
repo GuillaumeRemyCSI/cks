@@ -109,18 +109,26 @@ session. Fields in the alert are now separated by `|`.
   Steps 12-17: the profile is `/etc/apparmor.d/usr.bin.ctr`, not `usr.bin.docker`.
   Do not use `crictl run`: its sandbox needs a `cgroup_parent` with the systemd cgroup driver, and
   the container is killed a few seconds after it starts.
-- Disable the kubectl profile when you are done, so it does not get in the way of chapter 8.
+- Put the kubectl profile in complain mode when you are done (`sudo aa-complain /usr/bin/kubectl`):
+  in enforce mode it blocks kubectl from reading `/etc/kubernetes/pki/ca.crt` in exercise 8.1.
 
 ## Chapter 8
 
 **8.1 Privilege escalation**:
 - `kubectl run --serviceaccount` was removed: use
   `--overrides='{"spec":{"serviceAccountName":"webapp-sa"}}'`.
-- `--token` is ignored with the admin kubeconfig (its client certificate wins). Use the token alone:
+- Steps 3-5: `--token` has no effect with the admin kubeconfig. kubectl sends both the token and
+  the client certificate of `kubernetes-admin`, and the API server tries the x509 client
+  certificate before the tokens: the request is authenticated as `kubernetes-admin`, with no error.
+  Steps 3-4 succeed for the wrong reason and step 5 never shows `Forbidden`
+  (`kubectl auth whoami --token="$TOKEN"` shows it). Use the token alone:
   ```bash
   kubectl --kubeconfig=/dev/null --server=https://<cp-ip>:6443 \
     --certificate-authority=/etc/kubernetes/pki/ca.crt --token="$TOKEN" get secrets -n kube-system
   ```
+- If this command fails with `unable to read certificate-authority /etc/kubernetes/pki/ca.crt ...
+  permission denied`, the AppArmor profile of exercise 7.6 still confines kubectl in enforce mode
+  (`aa-genprof` enforces it at Finish). Run `sudo aa-complain /usr/bin/kubectl`.
 
 **8.2 Incident response**:
 - Use `http://testmyids.com/`: the `https` URL fails.
