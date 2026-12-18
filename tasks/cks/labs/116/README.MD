@@ -27,7 +27,7 @@ ones, and do not get stuck: move on and come back.
 - After editing a static Pod manifest, wait until the component has really restarted with the new
   flags (`ssh control-plane sudo crictl ps`, `ps -C kube-apiserver -o args=`): the old one can keep
   answering for a minute.
-- As on the exam, there is no `check_result` during the mock exam: the trainer collects the scores at the end.
+- Check your score at any time with `check_result`: it prints a hint for each failed task.
 
 ## Tasks
 
@@ -58,7 +58,7 @@ check_result
 
 ## Solution
 
-The solutions are not published: the trainer goes through them at the final review.
+[Solutions](worker/files/solutions/1.MD). Try first: on the exam you will have the docs only.
 
 ## Deleting the Cluster and Resources
 

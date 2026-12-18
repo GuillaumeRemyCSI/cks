@@ -9,7 +9,7 @@ locals {
   raw_base = "https://raw.githubusercontent.com/${local.repo}/${local.repo_ref}"
 
   questions_list    = "https://github.com/${local.repo}/blob/${local.repo_ref}/tasks/cks/labs/116/README.MD"
-  solutions_scripts = "Given by the trainer at the final review"
+  solutions_scripts = "https://github.com/${local.repo}/blob/${local.repo_ref}/tasks/cks/labs/116/worker/files/solutions/1.MD"
   solutions_video   = "Not ready yet"
   debug_output      = "false"
   region            = "eu-central-1"

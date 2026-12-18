@@ -33,6 +33,7 @@ pod_running() { [[ "$(k -n "$1" get pod "$2" -o jsonpath='{.status.phase}' 2>/de
       and (((.spec.policyTypes // []) | sort) == ["Egress","Ingress"])
       and (((.spec.ingress // []) | length) == 0) and (((.spec.egress // []) | length) == 0)' <<<"$np") || true
   if [[ "$ok" == true ]]; then result=0; else
+    echo "HINT: NetworkPolicy 'default-deny' in team-a must select all Pods (podSelector: {}), list policyTypes Ingress and Egress, and have no ingress/egress rules."
     result=1
   fi
   record_result "$result"
@@ -45,6 +46,7 @@ pod_running() { [[ "$(k -n "$1" get pod "$2" -o jsonpath='{.status.phase}' 2>/de
   k -n team-b exec frontend -- wget -q -O- -T 3 http://api >/dev/null 2>&1 && allowed=yes
   k -n team-b exec other -- wget -q -O- -T 3 http://api >/dev/null 2>&1 || denied=yes
   if [[ "$sel" == api && "$allowed" == yes && "$denied" == yes ]]; then result=0; else
+    echo "HINT: NetworkPolicy 'api-allow-frontend' (podSelector app=api, Ingress) must allow port 80 from Pods app=frontend only. policy_selector=$sel frontend_allowed=$allowed other_denied=$denied"
     result=1
   fi
   record_result "$result"
@@ -52,6 +54,7 @@ pod_running() { [[ "$(k -n "$1" get pod "$2" -o jsonpath='{.status.phase}' 2>/de
 
 @test "3. kube-apiserver runs with profiling disabled" {
   if apiserver_cmd | grep -qx -- '--profiling=false' && k get --raw=/readyz >/dev/null 2>&1; then result=0; else
+    echo "HINT: add --profiling=false to /etc/kubernetes/manifests/kube-apiserver.yaml on the control-plane and wait for the API server to come back."
     result=1
   fi
   record_result "$result"
@@ -69,6 +72,7 @@ print(str(anon is False and int(c.get("readOnlyPort", 0) or 0) == 0).lower())' <
   cp_ssh 'curl -s -m 3 http://localhost:10255/pods >/dev/null' 2>/dev/null && ro_open=yes
   ready=$(k get nodes -o jsonpath='{.items[0].status.conditions[?(@.type=="Ready")].status}' 2>/dev/null) || true
   if [[ "$conf_ok" == true && "$anon_code" == 401 && "$ro_open" == no && "$ready" == True ]]; then result=0; else
+    echo "HINT: in /var/lib/kubelet/config.yaml set authentication.anonymous.enabled: false and readOnlyPort: 0, then systemctl restart kubelet. config_ok=$conf_ok anonymous_http=$anon_code (401 expected) readonly_port_open=$ro_open node_ready=$ready"
     result=1
   fi
   record_result "$result"
@@ -81,6 +85,7 @@ print(str(anon is False and int(c.get("readOnlyPort", 0) or 0) == 0).lower())' <
      can get deployments -n apps && can list deployments -n apps && can create deployments -n apps &&
      can update deployments -n apps && ! can delete deployments -n apps && ! can get secrets -n apps &&
      ! can create deployments -n default && ! can create pods -n apps; then result=0; else
+    echo "HINT: create ServiceAccount 'deployer' in apps, a Role allowing only get/list/create/update on deployments (apiGroup apps) in apps, and a RoleBinding. Check with kubectl auth can-i --as=system:serviceaccount:apps:deployer."
     result=1
   fi
   record_result "$result"
@@ -90,6 +95,7 @@ print(str(anon is False and int(c.get("readOnlyPort", 0) or 0) == 0).lower())' <
   crb=$(k get clusterrolebinding legacy-admin -o name 2>/dev/null || true)
   secrets=$(k auth can-i list secrets -A --as=system:serviceaccount:apps:legacy 2>/dev/null) || true
   if [[ -z "$crb" && "$secrets" == no ]] && k -n apps get sa legacy >/dev/null 2>&1; then result=0; else
+    echo "HINT: remove the ClusterRoleBinding that gives cluster-admin to apps/legacy, keep the ServiceAccount. binding=${crb:-none} can_list_secrets=$secrets"
     result=1
   fi
   record_result "$result"
@@ -101,6 +107,7 @@ print(str(anon is False and int(c.get("readOnlyPort", 0) or 0) == 0).lower())' <
   ok=$(jq -r '.spec.serviceAccountName == "restricted-sa" and .status.phase == "Running"
     and ([.spec.volumes[]?.projected.sources[]? | select(.serviceAccountToken)] | length) == 0' <<<"$pod") || true
   if [[ "$sa_auto" == false && "$ok" == true ]]; then result=0; else
+    echo "HINT: set automountServiceAccountToken: false on ServiceAccount restricted-sa, then recreate Pod web (same SA) so it has no token volume. sa_automount=${sa_auto:-unset} pod_ok=$ok"
     result=1
   fi
   record_result "$result"
@@ -113,6 +120,7 @@ print(str(anon is False and int(c.get("readOnlyPort", 0) or 0) == 0).lower())' <
   write=denied
   k -n secure exec apparmor-pod -- touch /tmp/cks-116 >/dev/null 2>&1 && write=allowed
   if [[ "$loaded" == yes && "$attr" == *k8s-deny-write* && "$write" == denied ]]; then result=0; else
+    echo "HINT: load the profile on the control-plane (apparmor_parser -q /etc/apparmor.d/k8s-deny-write) and set securityContext.appArmorProfile {type: Localhost, localhostProfile: k8s-deny-write}. loaded=$loaded attr=${attr:-none} write=$write"
     result=1
   fi
   record_result "$result"
@@ -124,6 +132,7 @@ print(str(anon is False and int(c.get("readOnlyPort", 0) or 0) == 0).lower())' <
     or ([.spec.containers[]?.securityContext.seccompProfile.type] | length > 0 and all(. == "RuntimeDefault")))' <<<"$pod") || true
   mode=$(k -n secure exec seccomp-pod -- grep Seccomp: /proc/1/status 2>/dev/null | awk '{print $2}') || true
   if [[ "$ok" == true && "$mode" == 2 ]]; then result=0; else
+    echo "HINT: create Pod seccomp-pod in secure with securityContext.seccompProfile.type: RuntimeDefault. spec_ok=$ok seccomp_mode=${mode:-none} (2 expected)"
     result=1
   fi
   record_result "$result"
@@ -141,6 +150,7 @@ print(str(anon is False and int(c.get("readOnlyPort", 0) or 0) == 0).lower())' <
        and (((.securityContext.seccompProfile.type // $p.spec.securityContext.seccompProfile.type) // "") | IN("RuntimeDefault","Localhost")))]
     | length > 0 and all' <<<"$pods") || true
   if [[ "$enforce" == restricted && "${ready:-0}" -ge 1 && "$compliant" == true ]]; then result=0; else
+    echo "HINT: label psa-ns with pod-security.kubernetes.io/enforce=restricted and fix Deployment hardened (no privileged, allowPrivilegeEscalation: false, runAsNonRoot: true with runAsUser: 1000, capabilities drop ALL, seccompProfile RuntimeDefault). enforce=${enforce:-none} ready=${ready:-0} pods_compliant=$compliant"
     result=1
   fi
   record_result "$result"
@@ -150,6 +160,7 @@ print(str(anon is False and int(c.get("readOnlyPort", 0) or 0) == 0).lower())' <
   raw=$(cp_ssh "sudo ETCDCTL_API=3 etcdctl --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key get /registry/secrets/vault/db-pass --print-value-only | head -c 32" 2>/dev/null | tr -d '\0') || true
   value=$(k -n vault get secret db-pass -o jsonpath='{.data.password}' 2>/dev/null | base64 -d 2>/dev/null) || true
   if [[ "$raw" == k8s:enc:* && "$value" == cks-116-db-password ]]; then result=0; else
+    echo "HINT: create an EncryptionConfiguration (aescbc or aesgcm for secrets), pass it with --encryption-provider-config (mount the directory), then rewrite the existing Secrets: kubectl get secrets -A -o json | kubectl replace -f -. etcd_prefix='${raw:0:20}'"
     result=1
   fi
   record_result "$result"
@@ -164,6 +175,7 @@ print(str(anon is False and int(c.get("readOnlyPort", 0) or 0) == 0).lower())' <
   k -n secure exec immutable -- touch /cks-116 >/dev/null 2>&1 && root_w=allowed
   k -n secure exec immutable -- touch /tmp/cks-116 >/dev/null 2>&1 && tmp_w=allowed
   if [[ "$ro" == true && "$tmp" == true && "$root_w" == denied && "$tmp_w" == allowed ]]; then result=0; else
+    echo "HINT: Pod immutable (busybox:1.36, sleep) in secure with readOnlyRootFilesystem: true and an emptyDir mounted on /tmp. readonly=$ro tmp_emptydir=$tmp root_write=$root_w tmp_write=$tmp_w"
     result=1
   fi
   record_result "$result"
@@ -175,6 +187,7 @@ print(str(anon is False and int(c.get("readOnlyPort", 0) or 0) == 0).lower())' <
   user=$(grep -iE '^\s*USER\s' "$f" 2>/dev/null | tail -1 | awk '{print $2}') || true
   if [[ "$from" == ubuntu:24.04 && -n "$user" && "$user" != root && "$user" != 0 && "$user" != 0:* && "$user" != root:* ]] &&
      grep -qiE '^\s*CMD\s' "$f"; then result=0; else
+    echo "HINT: in $f use FROM ubuntu:24.04 and make the last USER instruction a non-root user (for example USER nobody). from=${from:-none} user=${user:-none}"
     result=1
   fi
   record_result "$result"
@@ -192,6 +205,7 @@ print(str(not s.get("hostPID") and not s.get("hostNetwork") and not c.get("privi
     and (.spec.containers[0].securityContext.privileged // false) == false
     and .spec.containers[0].securityContext.allowPrivilegeEscalation == false' <<<"$pod") || true
   if [[ "$file_ok" == true && "$live_ok" == true ]]; then result=0; else
+    echo "HINT: in /var/work/116/insecure-pod.yaml remove hostPID, hostNetwork and privileged, set allowPrivilegeEscalation: false, then recreate the Pod. file_ok=${file_ok:-false} pod_ok=$live_ok"
     result=1
   fi
   record_result "$result"
@@ -228,6 +242,7 @@ print(str(level("secrets", "vault") == "Metadata" and level("secrets", "apps") =
   logged=$(cp_ssh "sudo grep -F '\"name\":\"$probe\"' /var/log/kubernetes/audit/audit.log 2>/dev/null | grep -c '\"level\":\"RequestResponse\"'" 2>/dev/null) || true
   k -n apps delete configmap "$probe" >/dev/null 2>&1 || true
   if [[ "$flags_ok" == yes && "$policy_ok" == true && "${logged:-0}" -ge 1 ]]; then result=0; else
+    echo "HINT: policy /etc/kubernetes/audit/policy.yaml: secrets -> Metadata, configmaps in apps -> RequestResponse, everything else -> None (rule order matters). kube-apiserver flags: --audit-policy-file, --audit-log-path=/var/log/kubernetes/audit/audit.log, --audit-log-maxage=5, --audit-log-maxbackup=2, plus hostPath mounts. flags_ok=$flags_ok policy_ok=${policy_ok:-false} configmap_logged=${logged:-0}"
     result=1
   fi
   record_result "$result"
@@ -238,6 +253,7 @@ print(str(level("secrets", "vault") == "Metadata" and level("secrets", "apps") =
   bad=$(k -n runtime get deploy reports -o jsonpath='{.spec.replicas}' 2>/dev/null) || true
   others=$(k -n runtime get deploy billing catalog -o jsonpath='{.items[*].status.readyReplicas}' 2>/dev/null) || true
   if [[ "$answer" == reports && "$bad" == 0 && "$others" == "1 1" ]]; then result=0; else
+    echo "HINT: find which Deployment in namespace runtime reads /etc/shadow, write its name in /var/work/116/suspicious.txt and scale it to 0; leave the others running. answer=${answer:-none} replicas=${bad:-none} others_ready='${others}'"
     result=1
   fi
   record_result "$result"
