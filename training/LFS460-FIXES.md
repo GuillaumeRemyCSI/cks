@@ -131,6 +131,13 @@ session. Fields in the alert are now separated by `|`.
   (`aa-genprof` enforces it at Finish). Run `sudo aa-complain /usr/bin/kubectl`.
 
 **8.2 Incident response**:
+- Step 1: pin the pod on `worker`, otherwise it can land on `cp` (its taint was removed in chapter 4)
+  and step 5 would cordon and drain the control plane. Add to `compromised-app.yaml`, under `spec:`
+  at the same level as `containers:`:
+  ```yaml
+    nodeSelector:
+      kubernetes.io/hostname: worker
+  ```
 - Use `http://testmyids.com/`: the `https` URL fails.
 - `kubectl logs --previous` fails if the container never restarted: use `kubectl logs`.
 - Run `crictl` / `ctr` on the node that hosts the pod (usually `worker`).
