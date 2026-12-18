@@ -107,7 +107,7 @@ stack_dir() {
 
 check_lab() {
   [[ "$1" =~ ^([0-9]{3}|lfs460-(single|cluster))$ && -f "$(stack_dir "$1")/env.hcl" ]] ||
-    die "unknown lab: $1 (expected: 101 to 115, lfs460-single or lfs460-cluster)"
+    die "unknown lab: $1 (expected: 101 to 116, lfs460-single or lfs460-cluster)"
 }
 
 env_dir() {

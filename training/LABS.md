@@ -166,6 +166,15 @@ sets it with `CKS_EXAM_TIME_MINUTES` (24 hours in the example config).
 - [Instructions][e114] · [Solution][s114] · 4 tasks
 - At startup, `kubectl` deliberately points to `staging.cks114.invalid`: that is the exercise.
 
+### 116 - CKS mock exam
+
+- [Instructions](https://github.com/GuillaumeRemyCSI/cks/blob/formation-lfs460/tasks/cks/labs/116/README.MD) · 16 tasks, 2 hours
+- The solutions are kept out of the repository (trainer copy only), so participants cannot read
+  them before the final review.
+- One single-node cluster (2 VMs per participant), the six CKS domains, 1 point per task.
+- Validated 2026-12-18: 0/16 at boot, 16/16 with the solutions. The kube-apiserver can take more
+  than a minute to restart after its manifest changes when the kubelet was restarted just before.
+
 ### 115 - Cilium bootstrap, kube-proxy replacement, and Mutual Authentication
 
 - [Instructions][e115] · [Solution][s115] · 6 tasks
